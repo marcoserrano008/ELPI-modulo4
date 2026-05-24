@@ -1,0 +1,67 @@
+C4Container
+    title FTGO — Diagrama de contenedores (nivel 2)
+
+    Person(consumer, "Consumidor", "App movil/web")
+    Person(restaurant, "Restaurante", "Dashboard cocina")
+    Person(courier, "Courier", "App movil repartidor")
+    Person(employee, "Empleado FTGO", "Back office web")
+
+    System_Boundary(ftgo, "FTGO Platform") {
+        Container(gateway, "API Gateway", "Kong / Spring Cloud Gateway", "Enrutamiento Strangler, TLS, correlation ID [ADR-0001]")
+        Container(mobile_app, "Mobile App", "React Native", "UI Consumidor y Courier")
+        Container(web_admin, "Web Admin", "React", "Dashboard Restaurante y Back office")
+
+        Container(order_svc, "Order Service", "Java 17 / Spring Boot", "Order Taking + Kitchen; agregado pedido [ADR-0002]")
+        Container(consumer_svc, "Consumer Service", "Java 17 / Spring Boot", "Perfiles y direcciones [PRD §3.1]")
+        Container(restaurant_svc, "Restaurant Service", "Java 17 / Spring Boot", "Menus y disponibilidad [PRD §3.2]")
+        Container(delivery_svc, "Delivery Service", "Java 17 / Spring Boot", "Asignacion courier y tracking [PRD §3.5]")
+        Container(billing_svc, "Billing Service", "Java 17 / Spring Boot", "Cobros, comisiones y retry pago [PRD §3.6]")
+        Container(notification_svc, "Notification Service", "Java / Node", "Email, SMS y push [PRD §3.7]")
+        Container(legacy, "Monolito Legacy", "Java WAR", "Modulos no extraidos; ACL hacia servicios [ADR-0001]")
+
+        ContainerQueue(kafka, "Event Broker", "Apache Kafka", "Eventos de dominio async [ADR-0002]")
+
+        ContainerDb(order_db, "Order DB", "PostgreSQL", "Agregado pedido y tickets cocina")
+        ContainerDb(consumer_db, "Consumer DB", "PostgreSQL", "Consumidores y direcciones")
+        ContainerDb(restaurant_db, "Restaurant DB", "PostgreSQL", "Restaurantes y menus")
+        ContainerDb(delivery_db, "Delivery DB", "PostgreSQL", "Asignaciones y tracking")
+        ContainerDb(billing_db, "Billing DB", "PostgreSQL", "Transacciones y payouts")
+    }
+
+    System_Ext(stripe, "Stripe", "Pasarela de pago")
+    System_Ext(maps, "Google Maps", "Mapas y rutas")
+    System_Ext(notify_ext, "SendGrid / Twilio", "Notificaciones externas")
+
+    Rel(consumer, mobile_app, "Usa", "iOS / Android")
+    Rel(courier, mobile_app, "Usa", "iOS / Android")
+    Rel(restaurant, web_admin, "Usa", "HTTPS")
+    Rel(employee, web_admin, "Usa", "HTTPS")
+
+    Rel(mobile_app, gateway, "API consumidor y courier", "JSON/HTTPS, REST")
+    Rel(web_admin, gateway, "API restaurante y back office", "JSON/HTTPS, REST")
+
+    Rel(gateway, order_svc, "Toma de pedidos y estado", "JSON/HTTPS, REST")
+    Rel(gateway, delivery_svc, "Tracking en tiempo real", "JSON/HTTPS, REST")
+    Rel(gateway, legacy, "Rutas no migradas Strangler", "JSON/HTTPS, REST")
+
+    Rel(order_svc, restaurant_svc, "Valida menu y disponibilidad", "JSON/HTTPS, REST")
+    Rel(order_svc, consumer_svc, "Consulta perfil y direccion", "JSON/HTTPS, REST")
+
+    Rel(order_svc, order_db, "Lee y escribe agregado pedido", "JDBC, SQL")
+    Rel(consumer_svc, consumer_db, "Lee y escribe datos consumidor", "JDBC, SQL")
+    Rel(restaurant_svc, restaurant_db, "Lee y escribe catalogo", "JDBC, SQL")
+    Rel(delivery_svc, delivery_db, "Lee y escribe asignaciones", "JDBC, SQL")
+    Rel(billing_svc, billing_db, "Lee y escribe transacciones", "JDBC, SQL")
+
+    Rel(order_svc, kafka, "Publica eventos de dominio", "Kafka protocol, Avro/JSON")
+    Rel(kafka, billing_svc, "OrderCreated / PaymentRequested", "Kafka protocol, consume")
+    Rel(kafka, notification_svc, "OrderAccepted / OrderRejected / etc.", "Kafka protocol, consume")
+    Rel(kafka, delivery_svc, "OrderReadyForPickup / asignacion", "Kafka protocol, consume")
+    Rel(legacy, kafka, "Bridge eventos Strangler", "Kafka protocol")
+    Rel(kafka, legacy, "Sincroniza estado hacia monolito", "Kafka protocol")
+
+    Rel(billing_svc, stripe, "Cobra y reintenta pagos", "JSON/HTTPS, REST API")
+    Rel(delivery_svc, maps, "Rutas y ETA", "JSON/HTTPS, REST API")
+    Rel(notification_svc, notify_ext, "Envia email y SMS", "JSON/HTTPS, REST API")
+
+    Rel(legacy, order_svc, "ACL consulta pedidos extraidos", "JSON/HTTPS, REST")

@@ -1,0 +1,26 @@
+C4Context
+    title FTGO — Diagrama de contexto (nivel 1)
+
+    Person(consumer, "Consumidor", "Usuario final movil/web que ordena comida")
+    Person(restaurant, "Restaurante", "Operador de cocina y dashboard de tickets")
+    Person(courier, "Courier", "Repartidor independiente")
+    Person(employee, "Empleado FTGO", "Back office: soporte, finanzas y operaciones")
+
+    System(ftgo, "FTGO Platform", "Marketplace de delivery; arquitectura objetivo con migracion Strangler Fig [ADR-0001]")
+
+    System_Ext(legacy, "Sistema Legacy Monolito", "Monolito Java WAR en coexistencia 18-24 meses [ADR-0001, NFR-08]")
+    System_Ext(stripe, "Stripe", "Pasarela de pago PCI-DSS")
+    System_Ext(maps, "Google Maps", "Geocoding, rutas y ETA")
+    System_Ext(notify_ext, "SendGrid / Twilio", "Email, SMS y notificaciones push")
+
+    Rel(consumer, ftgo, "Ordena comida y consulta tracking", "HTTPS, App movil/web")
+    Rel(restaurant, ftgo, "Gestiona tickets de pedido", "HTTPS, Dashboard web")
+    Rel(courier, ftgo, "Acepta asignaciones y sigue rutas", "HTTPS, App movil")
+    Rel(employee, ftgo, "Reportes, visibilidad y soporte", "HTTPS, Back office web")
+
+    Rel(ftgo, stripe, "Cobra pedidos y gestiona pagos", "JSON/HTTPS, REST API")
+    Rel(ftgo, maps, "Optimiza rutas de entrega", "JSON/HTTPS, REST API")
+    Rel(ftgo, notify_ext, "Envia confirmaciones y alertas", "JSON/HTTPS, REST API")
+
+    Rel(ftgo, legacy, "Enruta trafico y sincroniza durante Strangler", "JSON/HTTPS, REST / Kafka bridge")
+    Rel(legacy, ftgo, "Delega capacidades ya extraidas", "JSON/HTTPS, REST / Kafka bridge")
